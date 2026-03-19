@@ -1,0 +1,198 @@
+--==================== SETTINGS ====================--
+
+local KEY_MOVESET1 = Enum.KeyCode.Z
+local KEY_MOVESET2 = Enum.KeyCode.X
+
+local BUTTON1_IMAGE = "rbxassetid://115596355944835"
+local BUTTON2_IMAGE = "rbxassetid://115501152876046"
+
+local SpawnAnimId = "rbxassetid://77413457694256"
+local IdleAnimId  = "rbxassetid://137606078932304"
+local WalkAnimId  = "rbxassetid://89519343061055"
+
+local Move1AnimId = "rbxassetid://74001938131880"
+local Move2AnimId = "rbxassetid://109610755337217"
+
+-- 🔊 SONS
+local SpawnSoundId = "rbxassetid://130124795125390"
+local Move1SoundId = "rbxassetid://110101911578357"
+local Move2SoundId = "rbxassetid://112808513479997"
+
+--==================================================--
+
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local Debris = game:GetService("Debris")
+
+local player = Players.LocalPlayer
+
+local PlayMove1, PlayMove2
+
+----------------------------------------------------
+-- 🔊 SOM LOCAL
+----------------------------------------------------
+
+local function PlayLocalSound(soundId)
+    local sound = Instance.new("Sound")
+    sound.SoundId = soundId
+    sound.Volume = 2
+    sound.Parent = workspace.CurrentCamera
+    sound:Play()
+    Debris:AddItem(sound, 5)
+end
+
+----------------------------------------------------
+-- MAIN SETUP
+----------------------------------------------------
+
+local function Setup(char)
+    local humanoid = char:WaitForChild("Humanoid")
+
+    humanoid:SetAttribute("UsingMove", false)
+
+    task.wait(0.2)
+    local animate = char:FindFirstChild("Animate")
+    if animate then animate.Disabled = true end
+
+    ------------------------------------------------
+    -- LOAD ANIMATIONS
+    ------------------------------------------------
+
+    local function loadAnim(id, looped)
+        local anim = Instance.new("Animation")
+        anim.AnimationId = id
+        local track = humanoid:LoadAnimation(anim)
+        track.Looped = looped
+        return track
+    end
+
+    local spawnTrack = loadAnim(SpawnAnimId, false)
+    local idleTrack  = loadAnim(IdleAnimId, true)
+    local walkTrack  = loadAnim(WalkAnimId, true)
+
+    local move1Track = loadAnim(Move1AnimId, true)
+    local move2Track = loadAnim(Move2AnimId, true)
+
+    ------------------------------------------------
+    -- SPAWN
+    ------------------------------------------------
+
+    spawnTrack:Play()
+    PlayLocalSound(SpawnSoundId)
+
+    spawnTrack.Stopped:Wait()
+    idleTrack:Play()
+
+    ------------------------------------------------
+    -- IDLE / WALK
+    ------------------------------------------------
+
+    humanoid.Running:Connect(function(speed)
+        if humanoid:GetAttribute("UsingMove") then return end
+
+        if speed > 1 then
+            if not walkTrack.IsPlaying then
+                idleTrack:Stop()
+                walkTrack:Play()
+            end
+        else
+            if not idleTrack.IsPlaying then
+                walkTrack:Stop()
+                idleTrack:Play()
+            end
+        end
+    end)
+
+    ------------------------------------------------
+    -- STOP MOVE SE ANDAR
+    ------------------------------------------------
+
+    humanoid.Running:Connect(function(speed)
+        if speed > 1 and humanoid:GetAttribute("UsingMove") then
+            humanoid:SetAttribute("UsingMove", false)
+            move1Track:Stop()
+            move2Track:Stop()
+            walkTrack:Play()
+        end
+    end)
+
+    ------------------------------------------------
+    -- MOVES
+    ------------------------------------------------
+
+    local function StartMove(track, soundId)
+        if humanoid:GetAttribute("UsingMove") then return end
+
+        humanoid:SetAttribute("UsingMove", true)
+
+        idleTrack:Stop()
+        walkTrack:Stop()
+
+        track:Play()
+        PlayLocalSound(soundId)
+    end
+
+    PlayMove1 = function()
+        StartMove(move1Track, Move1SoundId)
+    end
+
+    PlayMove2 = function()
+        StartMove(move2Track, Move2SoundId)
+    end
+
+    ------------------------------------------------
+    -- INPUT
+    ------------------------------------------------
+
+    UIS.InputBegan:Connect(function(input, gp)
+        if gp then return end
+
+        if input.KeyCode == KEY_MOVESET1 then
+            PlayMove1()
+        elseif input.KeyCode == KEY_MOVESET2 then
+            PlayMove2()
+        end
+    end)
+end
+
+----------------------------------------------------
+-- MOBILE BUTTONS
+----------------------------------------------------
+
+local function CreateButton(imageId, position, callback)
+    local gui = player.PlayerGui:FindFirstChild("MovesetGui")
+
+    if not gui then
+        gui = Instance.new("ScreenGui")
+        gui.Name = "MovesetGui"
+        gui.ResetOnSpawn = false
+        gui.Parent = player.PlayerGui
+    end
+
+    local button = Instance.new("ImageButton")
+    button.Size = UDim2.new(0, 90, 0, 90)
+    button.Position = position
+    button.Image = imageId
+    button.BackgroundTransparency = 1
+    button.Parent = gui
+
+    button.MouseButton1Click:Connect(callback)
+end
+
+CreateButton(BUTTON1_IMAGE, UDim2.new(0.05, 0, 0.75, 0), function()
+    if PlayMove1 then PlayMove1() end
+end)
+
+CreateButton(BUTTON2_IMAGE, UDim2.new(0.17, 0, 0.75, 0), function()
+    if PlayMove2 then PlayMove2() end
+end)
+
+----------------------------------------------------
+-- RUN
+----------------------------------------------------
+
+player.CharacterAdded:Connect(Setup)
+
+if player.Character then
+    Setup(player.Character)
+end
